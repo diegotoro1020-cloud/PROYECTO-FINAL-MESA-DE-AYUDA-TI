@@ -1,0 +1,675 @@
+{
+  "name": "Mesa de ayuda TI · Pieza 1 · Entrada y radicación",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Mesa de ayuda de TI · Logística Pacífico",
+        "formDescription": "Cuéntanos qué problema tienes. Te enviaremos un número de radicado a tu correo.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Nombre completo",
+              "placeholder": "Ej: Laura Gómez",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Correo corporativo",
+              "fieldType": "email",
+              "placeholder": "nombre.apellido@logisticapacifico.com",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Área",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Contabilidad"
+                  },
+                  {
+                    "option": "Bodega"
+                  },
+                  {
+                    "option": "Ventas"
+                  },
+                  {
+                    "option": "Gerencia"
+                  },
+                  {
+                    "option": "Talento humano"
+                  },
+                  {
+                    "option": "Logística"
+                  },
+                  {
+                    "option": "Compras"
+                  },
+                  {
+                    "option": "TI"
+                  },
+                  {
+                    "option": "Otra"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Descripción del problema",
+              "fieldType": "textarea",
+              "placeholder": "¿Qué pasa, desde cuándo y qué equipo o programa está afectado?",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "buttonLabel": "Enviar solicitud",
+          "path": "mesa-ayuda-ti"
+        }
+      },
+      "id": "85b8ca08-4cb1-40dd-bc8c-ddbe76cb15a0",
+      "name": "Formulario web",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        -16,
+        336
+      ],
+      "webhookId": "0c8a4f4c-d9e2-49d4-b72a-07ce3555396d"
+    },
+    {
+      "parameters": {
+        "format": "resolved",
+        "options": {}
+      },
+      "id": "5a6641a9-86bb-46c4-ae3b-fa9c37c49059",
+      "name": "Correo entrante",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.1,
+      "position": [
+        -16,
+        624
+      ],
+      "credentials": {
+        "imap": {
+          "id": "3BR4rrHQHTjzREAr",
+          "name": "IMAP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Convierte la respuesta del formulario al formato común de solicitud.\nreturn $input.all().map((item) => {\n  const f = item.json;\n  return {\n    json: {\n      canal: 'formulario',\n      nombre: f['Nombre completo'] ?? '',\n      correo: f['Correo corporativo'] ?? '',\n      area: f['Área'] ?? '',\n      asunto: '',\n      descripcion: f['Descripción del problema'] ?? '',\n      message_id: null,\n    },\n  };\n});"
+      },
+      "id": "cd7ed370-34d8-4920-951c-dc446cd4f21d",
+      "name": "Normalizar formulario",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        192,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Convierte cada correo entrante al formato común de solicitud.\n// Descarta respuestas automáticas, rebotes y respuestas a nuestras\n// propias confirmaciones para no crear tickets en bucle.\nconst salida = [];\n\nfor (const item of $input.all()) {\n  const e = item.json;\n  const remitente = e.from?.value?.[0] ?? {};\n  const correo = String(remitente.address ?? '').trim().toLowerCase();\n  const para = String(e.to?.value?.[0]?.address ?? '').trim().toLowerCase();\n  const h = e.headers ?? {};\n  const asunto = String(e.subject ?? '').trim();\n\n  const esAutomatico =\n    /auto-(replied|generated)/i.test(h['auto-submitted'] ?? '') ||\n    'x-autoreply' in h ||\n    'x-autorespond' in h ||\n    /(bulk|junk|list|auto_reply)/i.test(h['precedence'] ?? '') ||\n    /^(mailer-daemon|postmaster|no-?reply)/i.test(correo) ||\n    /^(respuesta autom|automatic reply|auto[- ]?reply|out of office|fuera de (la )?oficina)/i.test(asunto) ||\n    /^(re|rv|fw|fwd)\\s*:\\s*\\[?TI-\\d+/i.test(asunto);\n\n  if (!correo || esAutomatico || (para && correo === para)) continue;\n\n  // Cuerpo sin texto citado (líneas con \">\") ni firma.\n  let cuerpo = String(e.text ?? '').replace(/\\r/g, '');\n  cuerpo = cuerpo.split(/\\n-- ?\\n|\\nEl .{5,150} escribió:|\\nOn .{5,150} wrote:/)[0];\n  cuerpo = cuerpo\n    .split('\\n')\n    .filter((linea) => !linea.trim().startsWith('>'))\n    .join('\\n')\n    .trim();\n\n  salida.push({\n    json: {\n      canal: 'correo',\n      nombre: '', // se toma de la tabla empleados\n      correo,\n      area: '',   // se toma de la tabla empleados\n      asunto,\n      descripcion: [asunto, cuerpo].filter(Boolean).join('\\n\\n'),\n      message_id: e.messageId ?? null,\n    },\n  });\n}\n\nreturn salida;"
+      },
+      "id": "029b2a47-d27c-4c96-a9eb-8b410ac14059",
+      "name": "Normalizar correo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        192,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Valida los datos obligatorios y limpia el texto antes de guardarlo.\n// Modo: una vez por cada item. Nunca lanza error: si algo está mal,\n// devuelve valido=false con mensajes claros para el usuario.\nconst AREAS = ['Contabilidad', 'Bodega', 'Ventas', 'Gerencia', 'Talento humano',\n               'Logística', 'Compras', 'TI', 'Otra'];\nconst RE_CORREO = /^[^\\s@<>()\",;:]+@[^\\s@<>()\",;:]+\\.[a-z]{2,}$/i;\nconst RE_NOMBRE = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' .-]+$/;\n\nfunction limpiar(texto) {\n  return String(texto ?? '')\n    .replace(/<[^>]*>/g, ' ')                                   // etiquetas HTML\n    .replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g, '') // caracteres de control\n    .replace(/[ \\t]+/g, ' ')\n    .replace(/\\n{3,}/g, '\\n\\n')\n    .trim();\n}\n\nconst d = $json;\nconst canal = d.canal;\nconst correo = limpiar(d.correo).toLowerCase();\nconst nombre = limpiar(d.nombre);\nconst area = limpiar(d.area);\nconst asunto = limpiar(d.asunto).slice(0, 200);\nconst descripcion = limpiar(d.descripcion);\nconst errores = [];\n\n// Correo\nif (!correo) {\n  errores.push('Falta el correo. Escríbelo para poder enviarte el número de radicado.');\n} else if (correo.length > 120 || !RE_CORREO.test(correo)) {\n  errores.push('El correo no tiene un formato válido. Ejemplo: nombre.apellido@logisticapacifico.com');\n}\n\n// Nombre y área solo vienen en el formulario (en correo salen de la tabla empleados).\nif (canal === 'formulario') {\n  if (nombre.length < 3) {\n    errores.push('Escribe tu nombre completo (mínimo 3 letras).');\n  } else if (nombre.length > 80 || !RE_NOMBRE.test(nombre)) {\n    errores.push('El nombre solo puede tener letras y espacios (máximo 80 caracteres).');\n  }\n  if (!AREAS.includes(area)) {\n    errores.push('Selecciona tu área de la lista.');\n  }\n}\n\n// Descripción\nconst palabras = descripcion.split(/\\s+/).filter((p) => p.length > 1);\nconst letrasDistintas = new Set(descripcion.toLowerCase().replace(/[^a-záéíóúñü]/g, '')).size;\nif (!descripcion) {\n  errores.push('Falta la descripción del problema. Cuéntanos qué pasa, desde cuándo y qué equipo o programa está afectado.');\n} else if (descripcion.length < 15 || palabras.length < 3) {\n  errores.push('La descripción es muy corta. Escribe al menos una frase (15 caracteres y 3 palabras), por ejemplo: «No me prende el computador de la recepción».');\n} else if (descripcion.length > 2000) {\n  errores.push('La descripción es muy larga (máximo 2000 caracteres). Resume el problema; si hace falta, el técnico te pedirá más detalles.');\n} else if (letrasDistintas < 5) {\n  errores.push('La descripción no parece un texto válido. Explica el problema con tus palabras.');\n}\n\nreturn {\n  json: {\n    canal,\n    correo,\n    nombre,\n    area,\n    asunto,\n    descripcion,\n    message_id: d.message_id ?? null,\n    valido: errores.length === 0,\n    titulo: errores.length ? 'No pudimos registrar tu solicitud' : '',\n    errores,\n  },\n};"
+      },
+      "id": "c0922c03-f943-47c7-a1fd-ec9fc644b4a0",
+      "name": "Validar solicitud",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH emp AS (\n  SELECT nombre, area\n  FROM empleados\n  WHERE lower(correo) = lower($1::text) AND activo\n)\nINSERT INTO tickets (solicitante, correo, area, descripcion, canal, message_id)\nSELECT COALESCE(NULLIF($2::text, ''), emp.nombre),\n       lower($1::text),\n       COALESCE(NULLIF($3::text, ''), emp.area),\n       $4::text,\n       $5::text,\n       $6::text\nFROM emp\nRETURNING radicado, solicitante, correo, area, descripcion, canal, categoria, prioridad, estado, fecha;",
+        "options": {
+          "queryReplacement": "={{ [ $json.correo, $json.nombre, $json.area, $json.descripcion, $json.canal, $json.message_id ] }}"
+        }
+      },
+      "id": "e28f62fd-33be-439e-be6e-053e5643c6ad",
+      "name": "Registrar ticket",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        864,
+        336
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "yXslwatOK0RUQNp5",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Arma el mensaje de confirmación con el radicado.\nconst esc = (t) => String(t ?? '').replace(/[&<>\"']/g, (c) =>\n  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' })[c]);\n\nconst t = $json; // fila devuelta por \"Registrar ticket\"\nconst html = `\n<p>Hola ${esc(t.solicitante)},</p>\n<p>Recibimos tu solicitud en la Mesa de ayuda de TI. Tu número de radicado es\n<b style=\"font-size:18px\">${esc(t.radicado)}</b>.</p>\n<p><b>Lo que nos contaste:</b><br>${esc(t.descripcion).replace(/\\n/g, '<br>')}</p>\n<p>Un técnico la revisará según su prioridad. Guarda este número para consultar el estado.</p>\n<p style=\"color:#666;font-size:12px\">Mensaje automático de la Mesa de ayuda de TI · Logística Pacífico S.A.S.<br>\nSi este correo llegó por error, ignóralo.</p>`;\n\nreturn {\n  json: {\n    ...t,\n    asunto_correo: `[${t.radicado}] Recibimos tu solicitud`,\n    html,\n  },\n};"
+      },
+      "id": "b06f24f6-9cd3-4d9d-91e7-38c17057c8bb",
+      "name": "Preparar confirmación",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1296,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "Mesa de ayuda TI <CAMBIAR_POR_CORREO_DE_LA_MESA@gmail.com>",
+        "toEmail": "={{ $json.correo }}",
+        "subject": "={{ $json.asunto_correo }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "db69e426-d55e-4aae-94a7-785ad9f5f801",
+      "name": "Enviar confirmación",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1520,
+        32
+      ],
+      "webhookId": "bdc644a9-791c-4c01-87e6-35341a98ee92",
+      "credentials": {
+        "smtp": {
+          "id": "I89roACn5coh1kjY",
+          "name": "SMTP account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "¡Solicitud registrada!",
+        "completionMessage": "=Tu número de radicado es <b>{{ $('Preparar confirmación').item.json.radicado }}</b>.<br>Te enviamos la confirmación a {{ $('Preparar confirmación').item.json.correo }}. Guarda este número para consultar el estado.",
+        "options": {}
+      },
+      "id": "ab0dad0d-a254-49ab-89d1-56c171bc7a3f",
+      "name": "Pantalla: ticket creado",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        1952,
+        32
+      ],
+      "webhookId": "6afdcb8d-854f-4a0c-bf17-a774fac32470"
+    },
+    {
+      "parameters": {},
+      "id": "6da6cbef-2baa-4119-8546-398a1b7aee9a",
+      "name": "Pieza 2 · Agente IA (conectar aquí)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1520,
+        224
+      ],
+      "notesInFlow": true,
+      "notes": "Aquí se conecta el agente: reemplazar por 'Execute Workflow' que llame al flujo del agente con radicado y descripción."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// El correo pasó la validación de formato, pero no está en la tabla de empleados.\nconst s = $('Validar solicitud').item.json;\nreturn {\n  json: {\n    canal: s.canal,\n    correo: s.correo,\n    asunto: s.asunto,\n    titulo: 'Correo no autorizado',\n    errores: [\n      'Tu correo no está registrado como empleado activo de Logística Pacífico. ' +\n      'Escribe desde tu correo corporativo o pide a Talento humano que te registre.',\n    ],\n  },\n};"
+      },
+      "id": "94092557-4813-41ca-a569-3e03edc4de5f",
+      "name": "Correo no registrado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1296,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// La base de datos falló (caída, clave mala, etc.). El usuario recibe un\n// mensaje claro y el detalle técnico queda en la ejecución de n8n.\nconst s = $('Validar solicitud').item.json;\nreturn {\n  json: {\n    canal: s.canal,\n    correo: s.correo,\n    asunto: s.asunto,\n    titulo: 'Tuvimos un problema técnico',\n    errores: [\n      'Tu solicitud no se pudo guardar por una falla de nuestro sistema, no por tus datos. ' +\n      'Intenta de nuevo en unos minutos. Si es urgente, comunícate con TI a la extensión 100.',\n    ],\n    detalle_tecnico: $json.error?.message ?? $json.message ?? 'sin detalle',\n  },\n};"
+      },
+      "id": "d285f270-0399-437c-b965-ee722f75f52d",
+      "name": "Error técnico",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1072,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Mensaje de rechazo, igual para datos inválidos, correo no registrado\n// o falla técnica. Para el formulario se muestra en pantalla; para el\n// correo se responde al remitente.\nconst esc = (t) => String(t ?? '').replace(/[&<>\"']/g, (c) =>\n  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' })[c]);\n\nconst d = $json;\nconst errores = Array.isArray(d.errores) && d.errores.length ? d.errores : ['Revisa los datos e intenta de nuevo.'];\nconst lista = errores.map((e) => `• ${esc(e)}`).join('<br>');\nconst asuntoOriginal = d.asunto ? `Re: ${String(d.asunto).slice(0, 150)}` : 'Tu solicitud a la Mesa de ayuda de TI';\n\nreturn {\n  json: {\n    ...d,\n    mensaje_pantalla: `${lista}<br><br>${d.detalle_tecnico ? 'Intenta de nuevo en unos minutos.' : 'Vuelve atrás, corrige y envía de nuevo.'}`,\n    asunto_correo: asuntoOriginal,\n    html: `\n<p>Hola,</p>\n<p><b>${esc(d.titulo || 'No pudimos registrar tu solicitud')}.</b></p>\n<p>${lista}</p>\n<p>Responde con un correo nuevo que incluya una descripción clara del problema\n(qué pasa, desde cuándo y qué equipo o programa está afectado).</p>\n<p style=\"color:#666;font-size:12px\">Mensaje automático de la Mesa de ayuda de TI · Logística Pacífico S.A.S.</p>`,\n  },\n};"
+      },
+      "id": "4d3bf56f-babb-42ac-b4d6-6a487ca7f3c8",
+      "name": "Preparar rechazo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "={{ $json.titulo }}",
+        "completionMessage": "={{ $json.mensaje_pantalla }}",
+        "options": {}
+      },
+      "id": "38f32517-5331-4747-877b-57ec63fb0145",
+      "name": "Pantalla: solicitud rechazada",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        1952,
+        528
+      ],
+      "webhookId": "8acc4241-cc36-4c02-8004-6e189b1a25c9"
+    },
+    {
+      "parameters": {
+        "fromEmail": "Mesa de ayuda TI <mesaayuda.logisticapacifico@gmail.com>",
+        "toEmail": "={{ $json.correo }}",
+        "subject": "={{ $json.asunto_correo }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d8a2dac4-5623-4565-9572-dd3e2171cc87",
+      "name": "Responder rechazo por correo",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1952,
+        736
+      ],
+      "webhookId": "b4445f00-d9e1-432f-83d0-15e27b420f92",
+      "credentials": {
+        "smtp": {
+          "id": "I89roACn5coh1kjY",
+          "name": "SMTP account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "871de9ba-df0a-48f2-899c-393a7ab31487",
+              "leftValue": "={{ $json.valido }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "8ef5e064-da27-4c75-bf41-453c1e92bb58",
+      "name": "Datos válidos",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        640,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "15a5fbf1-3b6e-4a2f-a8e2-df0ed727de04",
+              "leftValue": "={{ $json.radicado }}",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "e9cf1cde-1f0d-4a7c-ae17-29bed489bac8",
+      "name": "registro empleado",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1072,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "291a46c9-601d-4113-b629-d1395a325311",
+              "leftValue": "={{ $('Preparar confirmación').item.json.canal }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "formulario"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "4984d4d2-3b1e-4514-a2d6-5473347145c9",
+      "name": "solicitud entrante",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1744,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0172bbe5-cafd-4151-b8c5-40d5b519048f",
+              "leftValue": "={{ $json.canal }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "formulario"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "29d84e17-4eb4-4e0c-83db-70cae9fac244",
+      "name": "Rechazo de formulario?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1744,
+        624
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Formulario web": {
+      "main": [
+        [
+          {
+            "node": "Normalizar formulario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Correo entrante": {
+      "main": [
+        [
+          {
+            "node": "Normalizar correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar formulario": {
+      "main": [
+        [
+          {
+            "node": "Validar solicitud",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar correo": {
+      "main": [
+        [
+          {
+            "node": "Validar solicitud",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar solicitud": {
+      "main": [
+        [
+          {
+            "node": "Datos válidos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar ticket": {
+      "main": [
+        [
+          {
+            "node": "registro empleado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error técnico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar confirmación": {
+      "main": [
+        [
+          {
+            "node": "Enviar confirmación",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Pieza 2 · Agente IA (conectar aquí)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar confirmación": {
+      "main": [
+        [
+          {
+            "node": "solicitud entrante",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Correo no registrado": {
+      "main": [
+        [
+          {
+            "node": "Preparar rechazo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error técnico": {
+      "main": [
+        [
+          {
+            "node": "Preparar rechazo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar rechazo": {
+      "main": [
+        [
+          {
+            "node": "Rechazo de formulario?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Datos válidos": {
+      "main": [
+        [
+          {
+            "node": "Registrar ticket",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar rechazo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "registro empleado": {
+      "main": [
+        [
+          {
+            "node": "Preparar confirmación",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Correo no registrado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "solicitud entrante": {
+      "main": [
+        [
+          {
+            "node": "Pantalla: ticket creado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rechazo de formulario?": {
+      "main": [
+        [
+          {
+            "node": "Pantalla: solicitud rechazada",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder rechazo por correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a68fecba-4d0b-4ea6-af07-408e1eece62f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7f72ef308329c1da7513e5f3531aab7eafb12cff36b2df2426bfc91ae7ca58dd"
+  },
+  "nodeGroups": [],
+  "id": "fYqKpF19HyhQF9Te",
+  "tags": []
+}
