@@ -178,7 +178,7 @@
     },
     {
       "parameters": {
-        "fromEmail": "Mesa de ayuda TI <CAMBIAR_POR_CORREO_DE_LA_MESA@gmail.com>",
+        "fromEmail": "Mesa de ayuda TI <mesaayuda.logisticapacifico@gmail.com>",
         "toEmail": "={{ $json.correo }}",
         "subject": "={{ $json.asunto_correo }}",
         "html": "={{ $json.html }}",
@@ -664,7 +664,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "a68fecba-4d0b-4ea6-af07-408e1eece62f",
+  "versionId": "d99ad851-e837-47b2-8e06-65414941ae94",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "7f72ef308329c1da7513e5f3531aab7eafb12cff36b2df2426bfc91ae7ca58dd"
