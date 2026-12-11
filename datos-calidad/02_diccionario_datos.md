@@ -2,7 +2,7 @@
 
 **Responsable:** Diego Toro — Datos, calidad y documentación.
 
-Este documento describe el esquema PostgreSQL compartido y el complemento SQL de n8n. PK: clave primaria; FK: clave foránea; UQ: único. «Sí» en Nulo significa que el campo admite NULL. El guion indica que no existe un valor predeterminado explícito.
+Este documento describe el esquema PostgreSQL compartido y los complementos SQL de n8n y del agente IA. PK: clave primaria; FK: clave foránea; UQ: único. «Sí» en Nulo significa que el campo admite NULL. El guion indica que no existe un valor predeterminado explícito.
 
 ## 1. tecnicos
 
@@ -65,7 +65,30 @@ Este documento describe el esquema PostgreSQL compartido y el complemento SQL de
 | area | text | No | — | Área organizacional. |
 | activo | boolean | No | true | Indica si el empleado está autorizado. |
 
-## 6. Secuencia y reglas de negocio
+## 6. bitacora_agente (complemento agente IA)
+
+| Campo | Tipo | Nulo | Predeterminado | Restricción y descripción |
+|---|---|---|---|---|
+| id | serial | No | Secuencia | PK; identificador de decisión. |
+| radicado | text | No | — | FK a tickets.radicado. |
+| fecha | timestamptz | No | now() | Fecha de decisión. |
+| origen | text | No | agente | CHECK: agente, respaldo. |
+| modelo | text | Sí | — | Modelo utilizado. |
+| categoria | text | Sí | — | Categoría registrada; sin CHECK. |
+| prioridad | text | Sí | — | Prioridad registrada; sin CHECK. |
+| estado | text | Sí | — | Estado registrado; sin CHECK. |
+| escalado | boolean | No | false | Indica escalamiento. |
+| motivo | text | Sí | — | Motivo de decisión o escalamiento. |
+| confianza | numeric(3,2) | Sí | — | Confianza declarada; sin CHECK de rango. |
+| solucion_kb_id | int | Sí | — | Identificador lógico de solución; sin FK. |
+| herramientas | text | Sí | — | Herramientas utilizadas. |
+| reglas | text | Sí | — | Reglas aplicadas. |
+| salida_ia | jsonb | Sí | — | Salida original para auditoría. |
+| duracion_ms | int | Sí | — | Duración en milisegundos; sin CHECK de signo. |
+
+Índice no único idx_bitacora_radicado sobre radicado. No se garantiza una sola decisión por ticket mediante SQL. Validar confianza entre 0 y 1, duración no negativa y existencia de solucion_kb_id en aplicación.
+
+## 7. Secuencia y reglas de negocio
 
 La secuencia radicado_seq genera el componente numérico del radicado. El esquema usa lpad con longitud 4; debe revisarse antes de superar 9999 registros para evitar truncamiento y colisiones.
 
@@ -77,7 +100,7 @@ La secuencia radicado_seq genera el componente numérico del radicado. El esquem
 
 Los SLA, el escalamiento de contraseñas y la prohibición de cierre de tickets de prioridad alta en MCP son reglas de aplicación, no restricciones SQL del esquema revisado.
 
-## 7. Validación de calidad pendiente
+## 8. Validación de calidad pendiente
 
 - Comprobar que fecha_primera_respuesta y fecha_cierre no sean anteriores a fecha.
 - Verificar que resuelto_con_kb sea actualizado cuando una solución realmente resuelva el incidente.
@@ -85,12 +108,17 @@ Los SLA, el escalamiento de contraseñas y la prohibición de cierre de tickets 
 - NOT NULL no impide cadenas vacías; validar entradas en la aplicación.
 - Verificar consistencia de categorías y estados del historial y de la base de conocimiento, que no tienen los mismos CHECK de tickets.
 
+- Contrastar fechas y resolución automática del agente con los indicadores; revisar que salida_ia no exponga información sensible.
+
 Estas son verificaciones propuestas, no restricciones adicionales implementadas ni resultados de pruebas.
 
-## 8. Fuentes
+## 9. Fuentes
 
 - [Esquema principal](../mcp-server/sql/schema.sql).
 - [Lógica MCP](../mcp-server/src/index.js).
 - Complemento SQL de n8n compartido por el equipo (empleados y tres columnas adicionales de tickets).
 
 Revisión documental del código; pendiente contrastar con la base desplegada en Supabase.
+
+- [Esquema del agente IA (rama main)](https://github.com/diegotoro1020-cloud/PROYECTO-FINAL-MESA-DE-AYUDA-TI/blob/main/agente/schema_agente.sql).
+- [Documentación del agente IA](https://github.com/diegotoro1020-cloud/PROYECTO-FINAL-MESA-DE-AYUDA-TI/blob/main/agente/README.md).
