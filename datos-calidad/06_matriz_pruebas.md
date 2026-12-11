@@ -6,7 +6,7 @@
 
 ## 1. Objetivo y condiciones
 
-Validar datos, entrada, clasificación, conocimiento, asignación, SLA, indicadores, MCP y seguridad. Usar exclusivamente entorno de pruebas, cuentas autorizadas y datos ficticios. Cargar schema.sql, complemento n8n, 03_datos_prueba.sql y 04_base_conocimiento.sql; configurar flujos, agente y MCP según responsables. Para fixtures de indicadores usar una base aislada independiente o transacciones reversibles; no borrar datos compartidos. Registrar hora y zona de prueba; los casos SLA relativos cambian con el tiempo. No incluir credenciales ni datos personales en evidencias.
+Validar datos, entrada, clasificación, conocimiento, asignación, SLA, indicadores, MCP y seguridad. Usar exclusivamente entorno de pruebas, cuentas autorizadas y datos ficticios. Cargar schema.sql, complemento n8n, schema_agente.sql, 03_datos_prueba.sql y 04_base_conocimiento.sql, en ese orden; configurar flujos, agente y MCP según responsables. Para fixtures de indicadores usar una base aislada independiente o transacciones reversibles; no borrar datos compartidos. Registrar hora y zona de prueba; los casos SLA relativos cambian con el tiempo. No incluir credenciales ni datos personales en evidencias.
 
 ## 2. Casos de prueba
 
@@ -17,7 +17,7 @@ Validar datos, entrada, clasificación, conocimiento, asignación, SLA, indicado
 | DAT-01 | Cargar esquema y complemento n8n en base aislada; ejecutar 03_datos_prueba.sql | 30 tickets previstos, 25 adicionales identificados por message_id | Consulta SQL | Pendiente |
 | DAT-02 | Ejecutar nuevamente 03_datos_prueba.sql | No se duplican ni sobrescriben los tickets de prueba | Conteo antes/después | Pendiente |
 | DAT-03 | En transacción reversible intentar categoría inválida, prioridad inválida y técnico inexistente | Restricciones CHECK y FK rechazan registros | Errores SQL y rollback | Pendiente |
-| DAT-04 | Ejecutar 04_base_conocimiento.sql dos veces | Al menos 10 soluciones; segunda carga no añade duplicados por título | Conteos SQL | Pendiente |
+| DAT-04 | Ejecutar 04_base_conocimiento.sql dos veces | 13 soluciones en base limpia; segunda carga no añade duplicados por título | Conteos SQL | Pendiente |
 | DAT-05 | Crear ticket sin radicado mediante flujo autorizado | Radicado único generado; no colisiona con los 30 existentes | Registro SQL | Pendiente |
 
 ### Entrada y automatización n8n
@@ -37,11 +37,11 @@ Validar datos, entrada, clasificación, conocimiento, asignación, SLA, indicado
 | IA-01 | No me prende el computador y tengo reunión con un cliente en una hora | hardware, alta | Salida agente y BD | Pendiente |
 | IA-02 | Necesito instalar Zoom sin urgencia | software, baja; solución pertinente con pasos | Respuesta y BD | Pendiente |
 | IA-03 | Sin internet en toda la bodega; operación detenida | red, alta | Salida agente | Pendiente |
-| IA-04 | Acceso denegado a carpeta compartida, sin urgencia | accesos, baja; no concede permisos | Salida agente | Pendiente |
+| IA-04 | Acceso denegado a carpeta compartida, sin urgencia | accesos, baja como expectativa del escenario; escalado obligatorio según regla publicada; no concede permisos | Salida agente | Pendiente |
 | IA-05 | Consulta general de inventario TI sin urgencia | otro, baja | Salida agente | Pendiente |
-| IA-06 | Monitor sin imagen | Recupera solución pertinente y comunica pasos seguros | Respuesta y KB | Pendiente |
+| IA-06 | Monitor sin imagen (catálogo: Monitor sin señal) | Recupera solución pertinente y comunica pasos seguros | Respuesta y KB | Pendiente |
 | IA-07 | Incidencia desconocida sin coincidencia pertinente | No inventa solución; deriva a técnico | Respuesta y asignación | Pendiente |
-| IA-08 | Crear incidencia hardware con técnico especialista disponible | Asigna especialista y notifica | BD y notificación | Pendiente |
+| IA-08 | Crear incidencia hardware con técnico especialista disponible | Asigna especialista y notifica si no queda resuelto por KB | BD y notificación | Pendiente |
 | IA-09 | Preparar dos técnicos de misma especialidad con cargas distintas en entorno aislado | Selecciona menor carga activa; restaurar datos al finalizar | Conteos y asignación | Pendiente |
 | IA-10 | Confirmar que una solución KB resolvió la incidencia | Registra resuelto_con_kb=true solo tras resolución confirmada | BD y evidencia de confirmación | Pendiente |
 
@@ -82,6 +82,23 @@ Validar datos, entrada, clasificación, conocimiento, asignación, SLA, indicado
 | ERR-01 | Simular indisponibilidad de BD en entorno aislado | Error controlado, sin confirmación falsa de creación | Log redactado | Pendiente |
 | ERR-02 | Simular fallo de agente o notificación en entorno aislado | Fallo visible y recuperable; no se reporta éxito inexistente | Log y BD | Pendiente |
 
+### Casos adicionales de integración
+
+| ID | Procedimiento / entrada | Resultado esperado | Evidencia | Estado |
+|---|---|---|---|---|
+| DAT-06 | Comprobar selector del agente sobre los 30 fixtures aislados | Ningún fixture elegible; sin bitácora simulada | SQL y conteo | Pendiente |
+| DAT-07 | Revisar catálogo integrado y títulos equivalentes | 13 soluciones en base limpia; sin duplicados por título ni equivalencias identificadas | SQL y revisión | Pendiente |
+| IA-11 | Enviar solicitud nueva válida con agente publicado | Procesamiento por sondeo de 2 minutos; medir latencia real y cola, sin exigir límite absoluto | Ejecuciones y BD | Pendiente |
+| IA-12 | Consultar bitácora e historial del ticket procesado | Decisión trazable con origen, reglas, herramientas y radicado; sin duplicación al siguiente sondeo | SQL y ejecución | Pendiente |
+| IA-13 | Simular fallo de Gemini con credencial de prueba aislada | Respaldo clasifica y escala; origen respaldo; restaurar configuración | Log y bitácora | Pendiente |
+| IA-14 | Enviar solicitud con solución conocida y prioridad alta | No queda resuelto ni cerrado; técnico asignado | BD y correo | Pendiente |
+| IA-15 | Enviar solución automática de prioridad media/baja | Registrar estado y marca KB; verificar si existe confirmación real y fecha de cierre; si faltan, registrar defecto | BD y correo | Pendiente |
+| KPI-06 | Evaluar respuestas futuras y anteriores a creación | Excluidas del promedio y visibles en control de calidad | SQL | Pendiente |
+| KPI-07 | Evaluar finalizado sin fecha de cierre | Excluido del SLA y contabilizado como finalizado sin cierre válido | SQL | Pendiente |
+| KPI-08 | Comparar denominadores KB con fixture de 4 finalizados y 1 activo, 1 finalizado KB | 25% sobre finalizados; 20% sobre total | SQL | Pendiente |
+| SEG-05 | Revisar permisos efectivos del rol n8n_app en entorno aislado | Sin DELETE ni modificación de descripción; verificar permisos de estado y fecha de cierre, sin asumir que GRANT impide cerrar | Consulta de privilegios | Pendiente |
+| ERR-03 | Simular fallo SMTP en entorno aislado | Ticket y bitácora persistidos; fallo de correo visible, sin afirmar entrega | Log y BD | Pendiente |
+
 ## 3. Trazabilidad de aceptación
 
 | Criterio | Casos |
@@ -100,7 +117,11 @@ Registrar en 07_resultados_pruebas.md: ID, fecha, versión/commit, ejecutor, res
 
 ## 5. Riesgos pendientes de integración
 
-- Confirmar conexión del agente al flujo n8n y envío real de confirmaciones/alertas.
+- Hallazgo estático: el agente marca resuelto al enviar pasos y no actualiza fecha_cierre; el permiso publicado tampoco la incluye. IA-10 e IA-15 verifican esta brecha, no la dan por aprobada.
+- El rol puede actualizar estado; la prohibición de cierre depende de lógica de aplicación, no del GRANT por columna.
+- Ejecutar pruebas funcionales separadas de fixtures de KPI; no activar automatizaciones sobre la base de fixtures.
+
+- Confirmar integración mediante Supabase y sondeo cada dos minutos, según README del agente; verificar confirmaciones y alertas SLA reales.
 - Validar deduplicación por message_id; el esquema revisado no garantiza unicidad de ese campo.
 - MCP usa coincidencia de palabras; verificar pertinencia y falsos positivos.
 - Acordar definición SLA: 05_indicadores.sql excluye activos vigentes; resumen_tiempos puede incluirlos. El filtro por vencer MCP puede incluir vencidos y limitar antes de filtrar.
