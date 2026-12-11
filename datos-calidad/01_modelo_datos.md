@@ -5,7 +5,7 @@
 
 ## 1. Objetivo
 
-Documentar la estructura compartida de PostgreSQL en Supabase que permite registrar solicitudes, asignar técnicos, conservar la trazabilidad y calcular indicadores de atención. El modelo se basa en `mcp-server/sql/schema.sql` y el complemento SQL de entrada de n8n.
+Documentar la estructura compartida de PostgreSQL en Supabase que permite registrar solicitudes, asignar técnicos, conservar la trazabilidad y calcular indicadores de atención. El modelo se basa en `mcp-server/sql/schema.sql` y los complementos SQL de entrada de n8n y del agente IA.
 
 ## 2. Entidades
 
@@ -16,6 +16,7 @@ Documentar la estructura compartida de PostgreSQL en Supabase que permite regist
 | tickets | radicado | Almacenar solicitudes, clasificación, asignación, estado y tiempos. |
 | historial_ticket | id | Conservar cambios de estado, notas, fechas y autores. |
 | base_conocimiento | id | Almacenar soluciones, categorías, palabras clave y pasos. |
+| bitacora_agente | id | Auditar decisiones, reglas, herramientas y duración del agente. |
 
 ## 3. Diagrama entidad-relación
 
@@ -23,6 +24,25 @@ Documentar la estructura compartida de PostgreSQL en Supabase que permite regist
 erDiagram
     TECNICOS o|--o{ TICKETS : atiende
     TICKETS ||--o{ HISTORIAL_TICKET : registra
+    TICKETS ||--o{ BITACORA_AGENTE : audita
+    BITACORA_AGENTE {
+        serial id PK
+        text radicado FK
+        timestamptz fecha
+        text origen
+        text modelo
+        text categoria
+        text prioridad
+        text estado
+        boolean escalado
+        text motivo
+        numeric confianza
+        int solucion_kb_id
+        text herramientas
+        text reglas
+        jsonb salida_ia
+        int duracion_ms
+    }
     EMPLEADOS {
         int id PK
         text nombre
@@ -80,6 +100,9 @@ erDiagram
 - Las columnas correo, canal y message_id pertenecen al complemento de n8n y son opcionales.
 - El radicado se genera mediante la secuencia radicado_seq y el formato TI-0001.
 
+- Cada decisión de bitacora_agente pertenece a un ticket; el esquema permite varias decisiones por radicado (índice no único).
+- solucion_kb_id referencia lógicamente una solución, sin FK declarada. La bitácora registra origen agente/respaldo, confianza, reglas y salida JSON.
+
 ## 5. Reglas del negocio
 
 | Prioridad | SLA |
@@ -111,8 +134,14 @@ Las solicitudes de contraseña deben escalarse a un técnico sin revelar claves.
 - El esquema principal incluye cinco tickets y tres soluciones de ejemplo; la meta es completar 30 tickets y 10 soluciones.
 - La revisión es estática. No certifica que las tablas estén desplegadas ni que las pruebas hayan sido ejecutadas.
 
+- El agente documenta procesamiento cada dos minutos; aislar los datos sintéticos de su ejecución automática.
+- El agente documenta resolución automática con KB para prioridad media/baja; validar confirmación real, fecha_cierre y primera respuesta antes de interpretar KPI.
+
 ## 8. Fuentes internas
 
 - [Esquema SQL principal](../mcp-server/sql/schema.sql).
 - [Servidor MCP](../mcp-server/src/index.js).
 - Complemento SQL de la pieza 1 de n8n compartido por el equipo.
+
+- [Esquema del agente IA (rama main)](https://github.com/diegotoro1020-cloud/PROYECTO-FINAL-MESA-DE-AYUDA-TI/blob/main/agente/schema_agente.sql).
+- [Documentación del agente IA](https://github.com/diegotoro1020-cloud/PROYECTO-FINAL-MESA-DE-AYUDA-TI/blob/main/agente/README.md).
