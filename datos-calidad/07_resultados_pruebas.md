@@ -4,7 +4,7 @@ Responsable: Diego Toro. Estado: pendiente de ejecución.
 
 ## Resumen inicial
 
-Diseñadas: 42. Ejecutadas: 0. Aprobadas: 0. Fallidas: 0. Bloqueadas: 0. Pendientes: 42. Tasa de aprobación: no calculable.
+Diseñadas: 54. Ejecutadas: 0. Aprobadas: 0. Fallidas: 0. Bloqueadas: 0. Pendientes: 54. Tasa de aprobación: no calculable.
 
 ## Entorno
 
@@ -61,6 +61,18 @@ Consultar los procedimientos y resultados esperados en [06_matriz_pruebas.md](06
 | SEG-04 | — | Sin ejecutar | Pendiente | — | — |
 | ERR-01 | — | Sin ejecutar | Pendiente | — | — |
 | ERR-02 | — | Sin ejecutar | Pendiente | — | — |
+| DAT-06 | — | Sin ejecutar | Pendiente | — | — |
+| DAT-07 | — | Sin ejecutar | Pendiente | — | — |
+| IA-11 | — | Sin ejecutar | Pendiente | — | — |
+| IA-12 | — | Sin ejecutar | Pendiente | — | — |
+| IA-13 | — | Sin ejecutar | Pendiente | — | — |
+| IA-14 | — | Sin ejecutar | Pendiente | — | — |
+| IA-15 | — | Sin ejecutar | Pendiente | — | — |
+| KPI-06 | — | Sin ejecutar | Pendiente | — | — |
+| KPI-07 | — | Sin ejecutar | Pendiente | — | — |
+| KPI-08 | — | Sin ejecutar | Pendiente | — | — |
+| SEG-05 | — | Sin ejecutar | Pendiente | — | — |
+| ERR-03 | — | Sin ejecutar | Pendiente | — | — |
 
 ## Indicadores observados
 
@@ -76,6 +88,14 @@ Consultar los procedimientos y resultados esperados en [06_matriz_pruebas.md](06
 | ID defecto | Caso | Descripción y reproducción | Severidad | Responsable | Corrección / commit | Reprueba |
 |---|---|---|---|---|---|---|
 | — | — | Sin defectos registrados todavía; no implica ausencia de defectos | — | — | — | — |
+
+## Hallazgos de revisión estática (pendientes de reproducción)
+
+- H-01 (IA-10, IA-15): resolución automática sin confirmación independiente y sin actualización de fecha_cierre.
+- H-02 (KPI-02, MCP-06, KPI-08): denominadores SLA y KB requieren acuerdo entre componentes.
+- H-03 (SEG-05): permiso de actualización de estado no impide por sí solo cerrar tickets.
+
+No son resultados ejecutados; confirmar y registrar defectos con evidencia.
 
 ## Cierre
 
