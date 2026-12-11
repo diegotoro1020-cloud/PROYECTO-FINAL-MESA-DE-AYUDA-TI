@@ -1,6 +1,10 @@
 -- 25 tickets sintéticos adicionales (TI-0006 a TI-0030).
 -- Ejecutar SOLO en una base de pruebas, después del esquema principal
--- y del complemento n8n. Coordinar con el equipo antes de ejecutar.
+-- y de los complementos n8n y agente. Coordinar con el equipo antes de ejecutar.
+-- Usar una base aislada, sin automatizaciones activas ni correo real.
+-- El agente selecciona tickets abiertos con correo no nulo, sin técnico y sin bitácora.
+-- Para preservar escenarios abiertos sin asignar, estos fixtures llevan correo NULL.
+-- No insertar bitácoras ficticias ni ejecutar contra la base compartida activa.
 -- Las fechas son relativas al momento de la primera carga.
 -- No sobrescribe tickets existentes; aborta si un radicado pertenece a otro registro.
 BEGIN;
@@ -51,7 +55,7 @@ SELECT 'TI-'||lpad(d.n::text,4,'0'),
  (SELECT id FROM tecnicos ORDER BY (especialidad=d.categoria) DESC,id LIMIT 1) END,
  now()-(d.antiguedad_h-d.respuesta_h)*interval '1 hour',
  now()-(d.antiguedad_h-d.cierre_h)*interval '1 hour',
- d.kb,e.correo,CASE WHEN d.n%2=0 THEN 'formulario' ELSE 'correo' END,
+ d.kb,CASE WHEN d.estado='abierto' THEN NULL ELSE e.correo END,CASE WHEN d.n%2=0 THEN 'formulario' ELSE 'correo' END,
  'demo-datos-calidad-'||d.n
 FROM datos_demo d
 CROSS JOIN LATERAL (SELECT nombre,area,correo FROM empleados WHERE activo AND correo IN ('laura.gomez@logpacifico.test','pedro.ruiz@logpacifico.test','ana.torres@logpacifico.test','jorge.mejia@logpacifico.test','diana.rojas@logpacifico.test') ORDER BY correo OFFSET ((d.n-6)%5) LIMIT 1) e
@@ -61,7 +65,13 @@ BEGIN
  IF (SELECT count(*) FROM tickets WHERE message_id LIKE 'demo-datos-calidad-%') <> 25 THEN
  RAISE EXCEPTION 'Carga incompleta: verificar empleados de ejemplo activos.';
  END IF;
-END $$;
+ IF EXISTS (SELECT 1 FROM tickets t WHERE (t.message_id LIKE 'demo-datos-calidad-%' OR t.radicado IN ('TI-0001','TI-0002','TI-0003','TI-0004','TI-0005')) AND t.estado='abierto' AND t.tecnico_id IS NULL AND t.correo IS NOT NULL AND NOT EXISTS (SELECT 1 FROM bitacora_agente b WHERE b.radicado=t.radicado)) THEN
+ RAISE EXCEPTION 'Hay fixtures elegibles para el agente; usar una base aislada limpia. No se modifican registros previos.';
+ END IF;
+ IF EXISTS (SELECT 1 FROM tickets t JOIN bitacora_agente b ON b.radicado=t.radicado WHERE t.message_id LIKE 'demo-datos-calidad-%' OR t.radicado IN ('TI-0001','TI-0002','TI-0003','TI-0004','TI-0005')) THEN
+ RAISE EXCEPTION 'Fixtures ya procesados por el agente; preparar una base aislada limpia.';
+ END IF;
+END $;
 -- Mantener secuencia por encima de los radicados existentes.
 SELECT setval('radicado_seq', greatest((SELECT last_value FROM radicado_seq),(SELECT max(substring(radicado from 4)::bigint) FROM tickets WHERE radicado ~ '^TI-[0-9]+$')));
 COMMIT;
@@ -72,3 +82,9 @@ GROUP BY categoria,prioridad,estado ORDER BY categoria,prioridad,estado;
 -- Los registros son sintéticos, no evidencias de ejecución del agente.
 -- No se simula historial ni se envían notificaciones. Los casos próximos
 -- al SLA cambian con el tiempo; ejecutar la demostración cerca de la carga.
+
+-- Pruebas funcionales del agente: crear solicitudes nuevas por formulario/correo
+-- con empleados de prueba autorizados y correo controlado, en un entorno separado
+-- o después de capturar los KPI de referencia. No usar estos fixtures como evidencia IA.
+-- El correo NULL de los abiertos conserva su estado frente al selector actual;
+-- no es una barrera de seguridad ni protege de invocaciones directas del agente.
